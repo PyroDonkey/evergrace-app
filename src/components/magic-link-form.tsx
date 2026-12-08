@@ -48,6 +48,8 @@ export function MagicLinkForm({ returnTo }: { returnTo?: string }) {
           type="email"
           required
           autoComplete="email"
+          // React resets the form after each submit; this is what it resets to.
+          defaultValue={state?.email}
           placeholder="you@example.com"
           className="text-[1.15em]"
         />

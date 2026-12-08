@@ -232,7 +232,13 @@ function ResultPanel({
             ) : null}
           </div>
         ) : (
-          <form action={submit}>
+          // Not `action={submit}`: React would clear the fields even on a refusal.
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(new FormData(event.currentTarget));
+            }}
+          >
             {returnTo ? <input type="hidden" name="next" value={returnTo} /> : null}
             <h2 className="m-0 mb-2 text-center text-[1.6em]">
               Create your free account to save this

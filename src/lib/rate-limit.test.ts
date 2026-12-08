@@ -88,7 +88,8 @@ describe("MagicLinkRateLimitError", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.retryAfterSeconds).toBe(717);
     expect(error.message).toBe(
-      "Too many sign-in requests. Please wait about 12 minutes before trying again.",
+      "Too many sign-in requests. Please wait about 12 minutes before trying again. " +
+        "If you already asked for a link, check your inbox and spam folder.",
     );
   });
 

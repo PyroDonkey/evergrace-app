@@ -18,15 +18,18 @@ export type FormState = {
   /** Local-mode magic link, so sign-in works without a mailbox. */
   devUrl?: string;
   fieldErrors?: Record<string, string>;
+  /** What was typed, returned on a refusal so the form can keep it. */
+  email?: string;
 };
 
 export async function requestMagicLink(
   _prev: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
-  const parsed = emailSchema.safeParse(formData.get("email"));
+  const typed = String(formData.get("email") ?? "");
+  const parsed = emailSchema.safeParse(typed);
   if (!parsed.success) {
-    return { ok: false, fieldErrors: { email: parsed.error.issues[0].message } };
+    return { ok: false, email: typed, fieldErrors: { email: parsed.error.issues[0].message } };
   }
 
   let result: Awaited<ReturnType<typeof issueMagicLink>>;
@@ -35,7 +38,9 @@ export async function requestMagicLink(
   } catch (error) {
     // Too many requests for this address. The message is the same whether or
     // not the address has an account.
-    if (error instanceof MagicLinkRateLimitError) return { ok: false, message: error.message };
+    if (error instanceof MagicLinkRateLimitError) {
+      return { ok: false, email: typed, message: error.message };
+    }
     throw error;
   }
   return {

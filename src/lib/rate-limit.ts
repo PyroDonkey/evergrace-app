@@ -83,5 +83,5 @@ export function rateLimitMessage(retryAfterSeconds: number): string {
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
   return `Too many sign-in requests. Please wait about ${minutes} ${
     minutes === 1 ? "minute" : "minutes"
-  } before trying again.`;
+  } before trying again. If you already asked for a link, check your inbox and spam folder.`;
 }

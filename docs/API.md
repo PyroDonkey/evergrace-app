@@ -17,9 +17,14 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 
 | Action | Notes |
 |---|---|
-| `requestMagicLink(email)` | Creates the token and sends the email. In local mode returns `devUrl` so sign-in works with no mailbox. Never reveals whether the address exists. |
+| `requestMagicLink(email)` | Creates the token and sends the email. In local mode returns `devUrl` so sign-in works with no mailbox. Never reveals whether the address exists. Rate limited per address, see below. |
 | `adminSignIn(email, password)` | bcrypt. Compares against a dummy hash for unknown or non-admin accounts so response timing doesn't reveal which emails are staff. One generic error message. |
 | `signOut()` | Deletes the session row and clears the cookie. |
+
+**Magic-link rate limit.** One address gets at most one link per 60 seconds and
+three per rolling 15 minutes, across `requestMagicLink` and
+`createAccountFromCheckIn`. A refused request returns `ok: false` with the wait
+time. A link whose email fails to send does not count.
 
 ## Member endpoints
 
@@ -37,7 +42,7 @@ Tokens are single-use with a 20-minute expiry. Only a SHA-256 hash is stored.
 | Action | Guard | Effect |
 |---|---|---|
 | `submitHealthCheckIn` | optional | Scores the answers. Signed in → persists; anonymous → stashes in a 2-hour httpOnly cookie. |
-| `createAccountFromCheckIn` | none | Creates the account with the stashed answers and sends the magic link. |
+| `createAccountFromCheckIn` | none | Sends the magic link (rate limited). A new address gets an account with the stashed answers; an existing account is not changed. The answers are saved when the same browser opens the link for that address within 2 hours of submitting. |
 | `toggleFollow` | member + `canFollow` | Creates/deletes a `Follow` |
 | `recordMood` | member | Appends a `MoodCheckIn`, touches `lastActiveAt` |
 | `toggleSavedVideo` | member | `SavedVideo` for a My Library tab |
