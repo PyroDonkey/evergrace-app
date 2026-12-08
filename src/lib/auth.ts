@@ -180,7 +180,17 @@ export async function issueMagicLink(rawEmail: string, next?: string): Promise<M
   if (videoPath) callback.searchParams.set("next", videoPath);
 
   const url = callback.toString();
-  const { delivered } = await sendEmail(magicLinkEmail(email, url));
+  let delivered: boolean;
+  try {
+    ({ delivered } = await sendEmail(magicLinkEmail(email, url)));
+  } catch (error) {
+    // A link that never went out must not count against the limit. The send
+    // error is the one worth reporting, even if this cleanup also fails.
+    await prisma.magicLinkToken
+      .deleteMany({ where: { tokenHash: hashToken(token) } })
+      .catch(() => {});
+    throw error;
+  }
 
   return {
     delivered,
