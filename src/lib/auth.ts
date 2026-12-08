@@ -4,6 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 
+import { applyPendingCheckIn } from "./check-in";
 import { prisma } from "./db";
 import { env } from "./env";
 import { magicLinkEmail, sendEmail } from "./mail";
@@ -219,6 +220,10 @@ export async function consumeMagicLink(token: string): Promise<Viewer | null> {
     create: { email: record.email, role: "MEMBER", plan: "BASIC" },
   });
 
+  // Opening the link proves ownership, so a check-in this browser submitted for
+  // the address can now be saved to it.
+  const checkIn = await applyPendingCheckIn(user.id, record.email);
+
   await createSession(user.id);
   return {
     id: user.id,
@@ -229,6 +234,7 @@ export async function consumeMagicLink(token: string): Promise<Viewer | null> {
     track: (user.track as Track | null) ?? null,
     age: user.age,
     createdAt: user.createdAt,
+    ...checkIn,
   };
 }
 

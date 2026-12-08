@@ -3,13 +3,16 @@
 import { cookies } from "next/headers";
 
 import { getViewer, issueMagicLink, normalizeEmail } from "@/lib/auth";
+import {
+  PENDING_CHECKIN_COOKIE,
+  PENDING_CHECKIN_COOKIE_OPTIONS,
+  persistCheckIn,
+} from "@/lib/check-in";
 import { prisma } from "@/lib/db";
 import { computeTrack, type Track } from "@/lib/domain";
 import { MagicLinkRateLimitError } from "@/lib/rate-limit";
 import { getVideoReturnPath } from "@/lib/search-params";
 import { healthCheckInSchema, signUpSchema } from "@/lib/validation";
-
-const PENDING_CHECKIN_COOKIE = "evergrace_pending_checkin";
 
 export type CheckInResult = {
   ok: boolean;
@@ -38,19 +41,23 @@ export async function submitHealthCheckIn(input: unknown): Promise<CheckInResult
   }
 
   const store = await cookies();
-  store.set(PENDING_CHECKIN_COOKIE, JSON.stringify({ ...parsed.data, track }), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 2,
-  });
+  store.set(
+    PENDING_CHECKIN_COOKIE,
+    JSON.stringify({ ...parsed.data, track }),
+    PENDING_CHECKIN_COOKIE_OPTIONS,
+  );
   return { ok: true, track };
 }
 
 /**
  * Step 2: create the account from the result screen and send the magic link.
- * The pending answers are attached as soon as the account row exists, so the
- * member's track is already set when they follow the link.
+ *
+ * Anyone can call this with any address, so it never changes an account that
+ * already exists. A new account gets the answers at once, so its track is set
+ * on whichever device opens the link. In every case the answers also stay in
+ * the cookie, tied to the address, and are saved when this browser signs in
+ * with it (see `applyPendingCheckIn`). The response is the same either way, so
+ * it does not reveal who is registered.
  */
 export async function createAccountFromCheckIn(
   _prev: unknown,
@@ -83,20 +90,21 @@ export async function createAccountFromCheckIn(
   const track = computeTrack(pending.data);
   const email = normalizeEmail(parsed.data.email);
 
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: { name: parsed.data.name, age: parsed.data.age, track },
-    create: {
-      email,
-      name: parsed.data.name,
-      age: parsed.data.age,
-      role: "MEMBER",
-      plan: "BASIC",
-      track,
-    },
+  const { name, age } = parsed.data;
+  const { count: created } = await prisma.user.createMany({
+    data: [{ email, name, age, role: "MEMBER", plan: "BASIC", track }],
+    skipDuplicates: true,
   });
+  if (created) {
+    const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    await persistCheckIn(user.id, pending.data, track);
+  }
 
-  await persistCheckIn(user.id, pending.data, track);
+  store.set(
+    PENDING_CHECKIN_COOKIE,
+    JSON.stringify({ ...pending.data, email, name, age }),
+    PENDING_CHECKIN_COOKIE_OPTIONS,
+  );
 
   const next = getVideoReturnPath(formData.get("next"));
   let link: Awaited<ReturnType<typeof issueMagicLink>>;
@@ -104,14 +112,11 @@ export async function createAccountFromCheckIn(
     link = await issueMagicLink(email, next);
   } catch (error) {
     // Too many requests for this address. The pending answers stay in the
-    // cookie so the member can simply try again later; saving them again is
-    // harmless because the account and check-in writes above are upserts.
+    // cookie, so the member can simply try again later.
     if (error instanceof MagicLinkRateLimitError) return { ok: false, message: error.message };
     throw error;
   }
 
-  // Only discard the pending answers once the link has actually been issued.
-  store.delete(PENDING_CHECKIN_COOKIE);
   return {
     ok: true,
     track,
@@ -120,19 +125,4 @@ export async function createAccountFromCheckIn(
       ? `Your account is ready. Check ${email} for your sign-in link.`
       : "Your account is ready. Local mode: use the link below to sign in.",
   };
-}
-
-async function persistCheckIn(
-  userId: string,
-  answers: { mobility: string; surgery: string; dizzy: string; joints: string },
-  track: Track,
-): Promise<void> {
-  await prisma.$transaction([
-    prisma.healthCheckIn.upsert({
-      where: { userId },
-      update: { ...answers, computedTrack: track, answeredAt: new Date() },
-      create: { userId, ...answers, computedTrack: track },
-    }),
-    prisma.user.update({ where: { id: userId }, data: { track } }),
-  ]);
 }
