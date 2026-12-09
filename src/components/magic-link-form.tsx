@@ -6,12 +6,26 @@ import { requestMagicLink, type FormState } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function MagicLinkForm({ returnTo }: { returnTo?: string }) {
-  const [state, formAction, pending] = useActionState<FormState | null, FormData>(
-    requestMagicLink,
-    null,
-  );
+/**
+ * State of one sign-in request. Call it above anything that unmounts the form,
+ * such as a dialog, so the "link sent" message survives closing it.
+ */
+export function useMagicLinkRequest() {
+  return useActionState<FormState | null, FormData>(requestMagicLink, null);
+}
 
+export function MagicLinkForm({ returnTo }: { returnTo?: string }) {
+  const request = useMagicLinkRequest();
+  return <MagicLinkFields returnTo={returnTo} request={request} />;
+}
+
+export function MagicLinkFields({
+  returnTo,
+  request: [state, formAction, pending],
+}: {
+  returnTo?: string;
+  request: ReturnType<typeof useMagicLinkRequest>;
+}) {
   if (state?.ok) {
     return (
       <div className="text-left">

@@ -224,6 +224,16 @@ input[type="range"]::-moz-range-thumb {
   animation: fadeup 0.22s ease;
 }
 
+/* For elements centred with a transform, which `fadeup` would override. */
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fadein {
+  animation: fadein 0.22s ease;
+}
+
 .animate-pop {
   animation: pop 0.5s ease;
 }
