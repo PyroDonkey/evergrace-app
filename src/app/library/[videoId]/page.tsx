@@ -6,6 +6,7 @@ import { LockedStage } from "@/components/player/locked-stage";
 import { PlaybackNoticeStage } from "@/components/player/playback-notice-stage";
 import { PlayerStage } from "@/components/player/player-stage";
 import { Syllabus } from "@/components/player/syllabus";
+import { Transcript } from "@/components/player/transcript";
 import { ReadAloudHeading } from "@/components/preferences-provider";
 import { SavedVideoControls } from "@/components/saved-video-controls";
 import { AccessBadge } from "@/components/ui/badge";
@@ -56,13 +57,17 @@ export default async function VideoPage({ params }: Params) {
           ) : needsNotice ? (
             // The source is withheld until the notices are acknowledged, so the
             // player (and its simulated clock) must not render yet.
-            <PlaybackNoticeStage
-              videoId={video.id}
-              slug={video.slug}
-              title={video.title}
-              notices={video.requiredNotices}
-              signedIn={signedIn}
-            />
+            <>
+              <PlaybackNoticeStage
+                videoId={video.id}
+                slug={video.slug}
+                title={video.title}
+                notices={video.requiredNotices}
+                signedIn={signedIn}
+              />
+              {/* Reading is not exercising, so the transcript stays available. */}
+              <Transcript lines={video.transcript} />
+            </>
           ) : (
             <PlayerStage video={video} signedIn={signedIn} />
           )}

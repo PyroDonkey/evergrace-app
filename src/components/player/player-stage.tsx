@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PauseIcon, PlayIcon, RewindIcon } from "@/components/icons";
+import { Transcript } from "@/components/player/transcript";
 import { Button } from "@/components/ui/button";
 import { formatTimecode } from "@/lib/domain";
 import type { VideoDetail } from "@/lib/queries";
@@ -183,40 +184,14 @@ export function PlayerStage({ video, signedIn }: { video: VideoDetail; signedIn:
         </div>
       </div>
 
-      {video.transcript.length > 0 ? (
-        <section className="mt-6 rounded-[18px] border-2 border-line bg-surface px-[26px] py-6">
-          <h2 className="m-0 mb-1 text-[1.3em]">Transcript</h2>
-          <p className="m-0 mb-4 text-[1.02em] text-muted">
-            Tap any line to jump the video to that moment.
-          </p>
-          <ol className="m-0 flex list-none flex-col gap-1 p-0">
-            {video.transcript.map((line) => {
-              const active = activeLine?.id === line.id;
-              return (
-                <li key={line.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      seek(line.startSeconds);
-                      if (!playing) togglePlay();
-                    }}
-                    aria-current={active}
-                    className={cn(
-                      "flex w-full items-start rounded-[10px] p-3.5 text-left text-[1.08em] leading-normal",
-                      active ? "bg-accent-soft" : "hover:bg-accent-soft/60",
-                    )}
-                  >
-                    <span className="mr-3.5 font-semibold tabular-nums text-accent-dark">
-                      {line.timecode}
-                    </span>
-                    {line.text}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      ) : null}
+      <Transcript
+        lines={video.transcript}
+        activeId={activeLine?.id}
+        onSelect={(startSeconds) => {
+          seek(startSeconds);
+          if (!playing) togglePlay();
+        }}
+      />
     </div>
   );
 }

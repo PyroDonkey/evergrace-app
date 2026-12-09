@@ -576,12 +576,11 @@ async function main() {
   }
 
   // -- playback notices: demo members start with nothing acknowledged ------
-  // Re-seeding resets the safety-notice demo, so the dialog shows again.
-  await prisma.playbackAcknowledgement.deleteMany({
-    where: {
-      member: { OR: [{ email: { endsWith: "@example.com" } }, { email: adminEmail }] },
-    },
-  });
+  // Re-seeding resets the safety-notice demo, so the dialog shows again, and
+  // clears recent sign-in links so the rate limit does not block a rehearsal.
+  const demoAccounts = [{ email: { endsWith: "@example.com" } }, { email: adminEmail }];
+  await prisma.playbackAcknowledgement.deleteMany({ where: { member: { OR: demoAccounts } } });
+  await prisma.magicLinkToken.deleteMany({ where: { OR: demoAccounts } });
 
   // -- demo member: Margaret gets follows, saved videos, notifications ------
   const margaret = await prisma.user.findUnique({

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 
 import { acknowledgePlaybackNotices } from "@/actions/playback";
 import { useDataRefresh } from "@/components/admin/use-data-refresh";
-import { MagicLinkForm } from "@/components/magic-link-form";
+import { MagicLinkFields, useMagicLinkRequest } from "@/components/magic-link-form";
 import { Button, ButtonLink, TextLink } from "@/components/ui/button";
 import { getPlaybackNoticeCopy, PLAYBACK_NOTICE_DISCLAIMER } from "@/content/playback-notices";
 import type { NoticeVersion } from "@/lib/playback-gate";
@@ -34,34 +34,37 @@ export function PlaybackNoticeStage({
   signedIn: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  // Held here, not in the dialog, whose content unmounts when it closes.
+  const signInRequest = useMagicLinkRequest();
   const plural = notices.length > 1;
 
   return (
-    <div className="overflow-hidden rounded-[18px] border-2 border-line">
-      <div className="flex aspect-video flex-col items-center justify-center gap-5 bg-[repeating-linear-gradient(45deg,#3a342d,#3a342d_16px,#332e28_16px,#332e28_32px)] px-8 text-center">
-        <span
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-[rgba(44,40,36,.72)] text-[1.9em] text-white"
-          aria-hidden
-        >
-          ⚠
-        </span>
-        <p className="m-0 max-w-[40ch] text-[1.2em] font-semibold text-white">
-          Before you play {title}
-        </p>
-        <p className="m-0 max-w-[44ch] text-[#d8cebd]">
-          {plural
-            ? `Please read ${notices.length} short safety notices first. The video starts once you have confirmed them.`
-            : "Please read a short safety notice first. The video starts once you have confirmed it."}
-        </p>
-        <Button size="lg" onClick={() => setOpen(true)}>
-          {plural ? "Read the safety notices" : "Read the safety notice"}
-        </Button>
-      </div>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <div className="overflow-hidden rounded-[18px] border-2 border-line">
+        <div className="flex aspect-video flex-col items-center justify-center gap-5 bg-[repeating-linear-gradient(45deg,#3a342d,#3a342d_16px,#332e28_16px,#332e28_32px)] px-8 text-center">
+          <span
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[rgba(44,40,36,.72)] text-[1.9em] text-white"
+            aria-hidden
+          >
+            ⚠
+          </span>
+          <p className="m-0 max-w-[40ch] text-[1.2em] font-semibold text-white">
+            Before you play {title}
+          </p>
+          <p className="m-0 max-w-[44ch] text-[#d8cebd]">
+            {plural
+              ? `Please read ${notices.length} short safety notices first. The video starts once you have confirmed them.`
+              : "Please read a short safety notice first. The video starts once you have confirmed it."}
+          </p>
+          {/* A Trigger, so keyboard focus returns here when the dialog closes. */}
+          <Dialog.Trigger asChild>
+            <Button size="lg">{plural ? "Read the safety notices" : "Read the safety notice"}</Button>
+          </Dialog.Trigger>
+        </div>
 
-      <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(20,17,14,.55)]" />
-          <Dialog.Content className="animate-fadeup fixed left-1/2 top-1/2 z-[91] max-h-[90vh] w-[600px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] border-2 border-line bg-surface p-[30px]">
+          <Dialog.Content className="animate-fadein fixed left-1/2 top-1/2 z-[91] max-h-[90vh] w-[600px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] border-2 border-line bg-surface p-[30px]">
             <div className="mb-1.5 flex items-start justify-between gap-4">
               <Dialog.Title className="m-0 text-[1.8em]">Before you play</Dialog.Title>
               <Dialog.Close
@@ -98,13 +101,13 @@ export function PlaybackNoticeStage({
               {signedIn ? (
                 <AcknowledgeActions videoId={videoId} notices={notices} plural={plural} />
               ) : (
-                <SignInToAcknowledge slug={slug} plural={plural} />
+                <SignInToAcknowledge slug={slug} plural={plural} request={signInRequest} />
               )}
             </div>
           </Dialog.Content>
         </Dialog.Portal>
-      </Dialog.Root>
-    </div>
+      </div>
+    </Dialog.Root>
   );
 }
 
@@ -124,12 +127,17 @@ function AcknowledgeActions({
   function acknowledge() {
     setError(null);
     startTransition(async () => {
-      const result = await acknowledgePlaybackNotices({ videoId, noticeVersions: notices });
-      if (!result.ok) {
-        setError(result.message ?? "We couldn’t save that. Please try again.");
+      const failed = "We couldn’t save that. Please check your connection and try again.";
+      try {
+        const result = await acknowledgePlaybackNotices({ videoId, noticeVersions: notices });
+        if (!result.ok) setError(result.message ?? failed);
+      } catch {
+        // The request never completed. Stay on the notice so they can retry.
+        setError(failed);
         return;
       }
-      // The server now releases the video; re-render the page to show the player.
+      // Re-render from the server either way: success releases the video, and a
+      // refusal means this page is out of date (for example, signed out).
       refresh();
     });
   }
@@ -158,7 +166,15 @@ function AcknowledgeActions({
   );
 }
 
-function SignInToAcknowledge({ slug, plural }: { slug: string; plural: boolean }) {
+function SignInToAcknowledge({
+  slug,
+  plural,
+  request,
+}: {
+  slug: string;
+  plural: boolean;
+  request: ReturnType<typeof useMagicLinkRequest>;
+}) {
   const returnTo = `/library/${slug}`;
 
   return (
@@ -168,7 +184,7 @@ function SignInToAcknowledge({ slug, plural }: { slug: string; plural: boolean }
           ? "Sign in to confirm these notices and watch. We will bring you straight back to this video."
           : "Sign in to confirm this notice and watch. We will bring you straight back to this video."}
       </p>
-      <MagicLinkForm returnTo={returnTo} />
+      <MagicLinkFields returnTo={returnTo} request={request} />
       <p className="mb-0 mt-4 text-center">
         New here?{" "}
         <TextLink href={withVideoReturnPath("/onboarding", returnTo)}>Create a free account</TextLink>

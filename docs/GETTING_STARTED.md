@@ -57,8 +57,9 @@ videos locked; Margaret (Premium) sees everything.
    are in the URL, so the view is shareable. Note that locked cards still show
    intensity, stance, focus, and length.
 4. **`/library/tai-chi-weight-shifts`** — signed out, this Premium video is
-   locked and no media URL is sent to the browser. Sign in as Margaret and it
-   plays, with a clickable transcript and a syllabus you can tick off.
+   locked and no media URL is sent to the browser. Sign in as Margaret, confirm
+   the safety notices, and it plays. For a clickable transcript and a syllabus, open
+   `/library/seated-balance-and-breathing`.
 5. **`/dashboard`** — streak, practice-minutes chart, focus donut, suggested
    session, mood slider, follow chips, "New for you", and My Library tabs.
 6. **`/admin/reports`** — KPIs, signups chart, filterable roster, and

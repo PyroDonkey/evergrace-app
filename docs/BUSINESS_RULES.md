@@ -19,8 +19,9 @@ Two ordinal scales:
 canView(video, viewer) === planRank(viewer.plan) >= accessRank(video.access)
 ```
 
-- A signed-out visitor is treated as `BASIC`: they may browse, and Free videos
-  play, but anything higher is locked.
+- A signed-out visitor is treated as `BASIC`: they may browse, and Gentle Free
+  videos play. Higher tiers are locked, and Moderate Free videos ask them to
+  sign in and confirm a safety notice first (below).
 - An `ADMIN` can view any tier, so staff can preview what they publish.
 - `requiredPlanFor(access)` gives the cheapest unlocking plan, which is what the
   upgrade modal names in its banner.
@@ -33,6 +34,19 @@ server-side. The lock icon and "🔒 Upgrade to watch" label are presentation.
 the access tier itself are shown on every card and detail page regardless of
 plan. Spec §6.7 calls this "no surprises", and it is enforced structurally —
 `toCard()` builds the metadata line before it evaluates `locked`.
+
+## Safety notices before playback
+
+A video that is `MODERATE` intensity or `PREMIUM` access plays only after the
+member confirms its notices (both, when both apply). This is on top of plan
+access, and applies to admins too.
+
+- A confirmation is stored per member, video and notice version, so it is asked
+  once. A new version asks again. Signed-out visitors must sign in to confirm.
+- `getVideoDetail` withholds `sourceUrl` and `muxPlaybackId` until then. The
+  transcript stays readable.
+- The wording in `src/content/playback-notices.ts` is a placeholder pending
+  Nursing and Communication review, as is `MODERATE` as the threshold.
 
 ## Following is a paid feature
 

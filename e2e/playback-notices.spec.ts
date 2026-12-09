@@ -8,7 +8,9 @@ import { expect, test, type Page } from "@playwright/test";
  *   - a signed-out visitor on a Free + Moderate video sees the notice and a
  *     sign-in form that returns them to the same video, and no player;
  *   - a signed-in viewer on a Moderate + Premium video sees both notices,
- *     confirms them once, and the video plays, also after a reload.
+ *     confirms them once, and the video plays, also after a reload;
+ *   - closing the dialog, a dropped connection and an ended session all leave
+ *     the viewer able to carry on.
  *
  * Requires the seeded database (`npm run setup`). The signed-in journey uses
  * the seeded admin, because admin sign-in has a real credentials form that
@@ -75,8 +77,76 @@ test("closing the notice does not start the video", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(playButton(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Read the safety notice" }).click();
+  // Keyboard users land on the way back in, not at the top of the page.
+  const reopen = page.getByRole("button", { name: "Read the safety notice" });
+  await expect(reopen).toBeFocused();
+  await reopen.click();
   await expect(dialog).toBeVisible();
+});
+
+test("the transcript can be read before confirming", async ({ page }) => {
+  // The seed has no transcript on a video that needs a notice, so add a line.
+  const video = await prisma.video.findUniqueOrThrow({
+    where: { slug: FREE_MODERATE.split("/").pop() },
+  });
+  const line = await prisma.transcriptLine.create({
+    data: { videoId: video.id, startSeconds: 0, text: "Hold the chair with both hands." },
+  });
+
+  try {
+    await page.goto(FREE_MODERATE);
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(line.text)).toBeVisible();
+    await expect(playButton(page)).toHaveCount(0);
+  } finally {
+    await prisma.transcriptLine.delete({ where: { id: line.id } });
+  }
+});
+
+test("closing the notice keeps the sign-in link message", async ({ page }) => {
+  const email = "frank-alvarez@example.com";
+  await prisma.magicLinkToken.deleteMany({ where: { email } });
+  await page.goto(FREE_MODERATE);
+  const dialog = page.getByRole("dialog", { name: "Before you play" });
+  await dialog.getByLabel("Your email address").fill(email);
+  await dialog.getByRole("button", { name: /Send my magic link/ }).click();
+  // Local mode and real delivery word this differently; both name the address.
+  const sent = dialog.getByText(email);
+  await expect(sent).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Read the safety notice" }).click();
+
+  await expect(sent).toBeVisible();
+});
+
+test("a dropped connection while confirming can be retried", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.goto(FREE_MODERATE);
+  const dialog = page.getByRole("dialog", { name: "Before you play" });
+  const confirm = dialog.getByRole("button", { name: "I understand, start the video" });
+  await expect(confirm).toBeVisible();
+
+  await page.route("**/*", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await confirm.click();
+
+  await expect(dialog.getByRole("alert")).toContainText("check your connection");
+  await expect(confirm).toBeEnabled();
+});
+
+test("a session that ended is offered a way to sign in", async ({ page, context }) => {
+  await signInAsAdmin(page);
+  await page.goto(FREE_MODERATE);
+  const dialog = page.getByRole("dialog", { name: "Before you play" });
+  const confirm = dialog.getByRole("button", { name: "I understand, start the video" });
+  await expect(confirm).toBeVisible();
+
+  await context.clearCookies();
+  await confirm.click();
+
+  await expect(dialog.getByLabel("Your email address")).toBeVisible();
 });
 
 test("a signed-in viewer confirms both notices once, then the video plays", async ({ page }) => {

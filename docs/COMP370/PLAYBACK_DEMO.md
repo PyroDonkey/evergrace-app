@@ -11,7 +11,7 @@ see `getVideoDetail` in `src/lib/queries.ts` and the gate in
 
 ```bash
 npm run setup      # first time: schema + seed
-npm run db:seed    # before each demo: also clears the demo acknowledgements
+npm run db:seed    # before each demo: clears demo acknowledgements and sign-in limits
 npm run dev
 ```
 
@@ -62,9 +62,11 @@ The wording is placeholder text in one file, `src/content/playback-notices.ts`.
 We need one entry per notice in this format: **version, label, body** (for
 example `intensity-v1`, "Moderate intensity", one or two plain sentences).
 Fixing a typo keeps the same version. A change members must read again needs a
-new version (for example `intensity-v2`), added both there and in
-`PLAYBACK_NOTICE_VERSIONS` in `src/lib/playback-gate.ts`, so every member is
-asked to confirm it again. The build fails if a version has no wording.
+new version (for example `intensity-v2`): change it in
+`PLAYBACK_NOTICE_VERSIONS` in `src/lib/playback-gate.ts`, and **replace** the old
+entry in the wording file rather than adding beside it. Every member is then
+asked to confirm it again. The type check fails if a version has no wording or
+if an entry for a retired version is left behind.
 
 ## Tests
 

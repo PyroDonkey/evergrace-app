@@ -7,8 +7,9 @@
  *
  * Wording and versions are separate on purpose. Fixing a typo can stay on the
  * same version. A change members must read again needs a new version string in
- * `PLAYBACK_NOTICE_VERSIONS` (src/lib/playback-gate.ts) plus a matching entry
- * here, because acknowledgements are stored per version.
+ * `PLAYBACK_NOTICE_VERSIONS` (src/lib/playback-gate.ts), with the old entry here
+ * replaced by one under the new string, because acknowledgements are stored per
+ * version.
  */
 
 import type { NoticeVersion, PLAYBACK_NOTICE_VERSIONS } from "@/lib/playback-gate";
@@ -22,7 +23,7 @@ export type PlaybackNoticeCopy = {
 
 type KnownNoticeVersion = (typeof PLAYBACK_NOTICE_VERSIONS)[keyof typeof PLAYBACK_NOTICE_VERSIONS];
 
-// `satisfies` makes the build fail if a new notice version has no copy.
+// `satisfies` fails the type check on a missing version or a leftover old one.
 export const PLAYBACK_NOTICE_COPY = {
   "intensity-v1": {
     label: "Moderate intensity",
